@@ -26,6 +26,7 @@ enum CallDelayUnit: String, CaseIterable, Identifiable {
 
 enum CallExperimentRules {
     static let maximumDelay: TimeInterval = 24 * 60 * 60
+    static let recoveryGracePeriod: TimeInterval = 30
     private static let emergencyNumbers = Set(["110", "112", "119", "120", "911", "999"])
 
     static func callerNameError(_ name: String) -> String? {
@@ -59,6 +60,26 @@ enum CallExperimentRules {
         }
         return "\(Int(seconds)) 秒"
     }
+
+    static func recoveryAction(
+        for fireDate: Date,
+        now: Date = Date()
+    ) -> ScheduledCallRecoveryAction {
+        let remaining = fireDate.timeIntervalSince(now)
+        if remaining > 0 {
+            return .wait(remaining)
+        }
+        if remaining >= -recoveryGracePeriod {
+            return .triggerImmediately
+        }
+        return .discard
+    }
+}
+
+enum ScheduledCallRecoveryAction: Equatable {
+    case wait(TimeInterval)
+    case triggerImmediately
+    case discard
 }
 
 struct CallTemplate: Codable, Identifiable, Equatable {

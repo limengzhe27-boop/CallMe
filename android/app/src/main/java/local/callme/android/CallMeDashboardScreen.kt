@@ -227,7 +227,23 @@ fun CallMeDashboardScreen() {
     } else {
         setupStatus.notificationAllowed && setupStatus.fullScreenAllowed
     }
+    val immediateReady = inputsValid && modeReady
     val ready = inputsValid && setupStatus.exactAlarmAllowed && modeReady
+
+    fun triggerImmediateCall() {
+        message = "正在发起${config.mode.label}…"
+        if (config.mode.usesSystemPhoneUi) {
+            telecom.reportIncomingCall(
+                config.callerName,
+                config.callerNumber,
+                config.answerAudioUri
+            ).onFailure { message = "立即来电失败：${it.message}" }
+        } else {
+            SimulatedCallNotifier.showIncoming(context, config)
+        }
+        ExperimentLog.add(context, "立即来电：${config.mode.label}")
+        refresh()
+    }
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         val current = scheduledCall
@@ -245,6 +261,7 @@ fun CallMeDashboardScreen() {
                 config = config,
                 templates = templates,
                 ready = ready,
+                immediateReady = immediateReady,
                 message = message,
                 onContact = { activeSheet = DashboardSheet.CONTACT },
                 onSettings = { activeSheet = DashboardSheet.SETTINGS },
@@ -266,6 +283,7 @@ fun CallMeDashboardScreen() {
                 },
                 onMode = { updateConfig(config.withModeDefaults(context, it)) },
                 onDelay = { updateConfig(config.copy(delayMillis = it)) },
+                onImmediate = ::triggerImmediateCall,
                 onSchedule = {
                     IncomingCallScheduler.schedule(context, config)
                         .onSuccess { triggerAt ->
@@ -396,16 +414,7 @@ fun CallMeDashboardScreen() {
                         }
                     },
                     onImmediate = {
-                        if (config.mode.usesSystemPhoneUi) {
-                            telecom.reportIncomingCall(
-                                config.callerName,
-                                config.callerNumber,
-                                config.answerAudioUri
-                            ).onFailure { message = "立即测试失败：${it.message}" }
-                        } else {
-                            SimulatedCallNotifier.showIncoming(context, config)
-                        }
-                        ExperimentLog.add(context, "立即测试：${config.mode.label}")
+                        triggerImmediateCall()
                         activeSheet = null
                     },
                     onTemplates = { activeSheet = DashboardSheet.TEMPLATES },
@@ -444,6 +453,7 @@ private fun NativeDashboardHome(
     config: CallConfiguration,
     templates: List<CallTemplate>,
     ready: Boolean,
+    immediateReady: Boolean,
     message: String,
     onContact: () -> Unit,
     onSettings: () -> Unit,
@@ -451,6 +461,7 @@ private fun NativeDashboardHome(
     onCustomDelay: () -> Unit,
     onMode: (CallMode) -> Unit,
     onDelay: (Long) -> Unit,
+    onImmediate: () -> Unit,
     onSchedule: () -> Unit
 ) {
     Column(
@@ -623,20 +634,32 @@ private fun NativeDashboardHome(
             }
         }
 
-        Button(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
-                .padding(top = 24.dp)
-                .height(56.dp),
-            enabled = ready,
-            shape = RoundedCornerShape(18.dp),
-            onClick = onSchedule
+                .padding(top = 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(
-                "${dashboardDelayLabel(config.delayMillis)}后安排来电",
-                fontWeight = FontWeight.SemiBold
-            )
+            OutlinedButton(
+                modifier = Modifier.height(56.dp),
+                enabled = immediateReady,
+                shape = RoundedCornerShape(18.dp),
+                onClick = onImmediate
+            ) {
+                Text("立即")
+            }
+            Button(
+                modifier = Modifier.weight(1f).height(56.dp),
+                enabled = ready,
+                shape = RoundedCornerShape(18.dp),
+                onClick = onSchedule
+            ) {
+                Text(
+                    "${dashboardDelayLabel(config.delayMillis)}后安排",
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
         }
 
         Text(

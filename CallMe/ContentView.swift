@@ -41,7 +41,9 @@ struct ContentView: View {
     private let delayOptions: [(TimeInterval, String)] = [
         (10, "10 秒"),
         (30, "30 秒"),
-        (60, "1 分钟")
+        (60, "1 分"),
+        (180, "3 分"),
+        (300, "5 分")
     ]
 
     private var selectedStyle: Binding<IncomingCallStyle> {
@@ -388,14 +390,26 @@ struct ContentView: View {
             }
 
             Section {
-                Button(action: scheduleSelectedCall) {
-                    Label("安排来电", systemImage: "phone.fill")
-                        .fontWeight(.semibold)
-                        .frame(maxWidth: .infinity)
+                HStack(spacing: 12) {
+                    Button {
+                        scheduleSelectedCall(after: 0)
+                    } label: {
+                        Label("立即", systemImage: "bolt.fill")
+                            .frame(maxWidth: .infinity)
                     }
-                .buttonStyle(.borderedProminent)
+                    .buttonStyle(.bordered)
+
+                    Button {
+                        scheduleSelectedCall(after: selectedDelay)
+                    } label: {
+                        Label("安排来电", systemImage: "phone.fill")
+                            .fontWeight(.semibold)
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.green)
+                }
                 .controlSize(.large)
-                .tint(.green)
                 .disabled(nameError != nil || numberError != nil || callManager.activeCallUUID != nil)
             } footer: {
                 Text("\(delayDescription(selectedDelay))后来电")
@@ -516,10 +530,10 @@ struct ContentView: View {
         }
     }
 
-    private func scheduleSelectedCall() {
+    private func scheduleSelectedCall(after delay: TimeInterval) {
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         callManager.scheduleIncomingCall(
-            after: selectedDelay,
+            after: delay,
             callerName: callerName,
             callerNumber: callerNumber,
             callerAvatarData: callerAvatarData,

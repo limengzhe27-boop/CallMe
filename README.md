@@ -12,8 +12,8 @@ CallMe 是一个供个人使用的本地来电安排工具。遇到不方便直�
 
 当前版本包含两个独立工程：
 
-- iOS 2.2（SwiftUI + CallKit，最低 iOS 16）
-- Android 0.24（Kotlin + Jetpack Compose + Telecom，最低 Android 8）
+- iOS 2.3（SwiftUI + CallKit，最低 iOS 16）
+- Android 0.25（Kotlin + Jetpack Compose + Telecom，最低 Android 8）
 
 > **发布提示**：仓库保留了从用户本人设备提取的微信经典铃声，用于本地个人验证。
 > 该文件没有公开再分发授权。因此，包含该音频的仓库应保持为 **Private**，也不应直接
@@ -103,7 +103,7 @@ Android 的界面会因当前默认电话 App 和厂商系统而变化；Android
 “手机来电”通过 `TelecomManager.addNewIncomingCall` 报告给系统，接听页面由设备当前的
 默认电话 App 决定。因此小米、三星、华为或其他品牌会自然显示各自的系统电话样式。
 
-微信语音和微信视频是 CallMe 自己绘制的页面。Android 0.24 不再给所有设备套用同一组
+微信语音和微信视频是 CallMe 自己绘制的页面。Android 0.25 不再给所有设备套用同一组
 小米尺寸，而是按厂商选择布局和权限入口：
 
 - 小米 / Redmi / POCO：已按小米真机截图校准
@@ -170,13 +170,14 @@ android/app/build/outputs/apk/debug/app-debug.apk
 
 ## 验证
 
-Android 0.24 已执行：
+Android 0.25 已执行：
 
 ```bash
-./gradlew testDebugUnitTest assembleDebug
+./gradlew testDebugUnitTest assembleDebug lintDebug
 ```
 
-并安装到小米 `2206122SC`，设备端确认 `versionCode=24`。厂商识别逻辑有单元测试覆盖。
+编译、单元测试和静态检查均通过；新版本待下一轮小米真机回归。此前 0.24 已安装到小米
+`2206122SC` 并确认核心链路，厂商识别逻辑有单元测试覆盖。
 
 iOS 项目包含 `CallMeTests/CallExperimentRulesTests.swift`。当前工程曾在 iPhone 16 / iOS
 26.5 上验证 10 秒 CallKit 响铃、亮屏、系统来电页、接听与拒绝；更长时间锁屏或后台触发
@@ -200,3 +201,4 @@ iOS 项目包含 `CallMeTests/CallExperimentRulesTests.swift`。当前工程曾�
 - [`docs/research.md`](docs/research.md)：实现调研与技术取舍
 - [`docs/audio-sources.md`](docs/audio-sources.md)：音效来源和使用边界
 - [`docs/GITHUB_PUBLISHING.md`](docs/GITHUB_PUBLISHING.md)：建议的 GitHub 描述、Topics 与发布边界
+- [`docs/PRODUCT_ROADMAP.md`](docs/PRODUCT_ROADMAP.md)：同类产品对标、平台边界与分阶段优化路线

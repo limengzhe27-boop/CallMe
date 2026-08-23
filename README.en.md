@@ -14,8 +14,8 @@ or cloud sync.
 
 The workspace contains two independent apps:
 
-- iOS 2.2 (SwiftUI + CallKit, iOS 16 or later)
-- Android 0.24 (Kotlin + Jetpack Compose + Telecom, Android 8 or later)
+- iOS 2.3 (SwiftUI + CallKit, iOS 16 or later)
+- Android 0.25 (Kotlin + Jetpack Compose + Telecom, Android 8 or later)
 
 > **Distribution notice:** the repository retains a classic WeChat ringtone extracted from the
 > user's own device for local personal testing. It is not cleared for public redistribution.
@@ -109,7 +109,7 @@ A normal local timer cannot guarantee arbitrary long delays after iOS suspends t
 Phone-call mode calls `TelecomManager.addNewIncomingCall`. The device's default phone app owns the
 UI, so Xiaomi, Samsung, Huawei, and other devices naturally use their own system call style.
 
-The WeChat-style surfaces are drawn by CallMe. Android 0.24 selects layout and settings profiles for
+The WeChat-style surfaces are drawn by CallMe. Android 0.25 selects layout and settings profiles for
 Xiaomi/Redmi/POCO, Huawei/Honor, OPPO/OnePlus/realme, vivo/iQOO, Samsung Galaxy, and Google/AOSP.
 Only the Xiaomi profile has been calibrated against supplied device screenshots. The other profiles
 are responsive baselines and must be refined with screenshots from those device families.
@@ -140,7 +140,7 @@ Xcode or receive a build through an appropriate paid Apple Developer distributio
 
 ```bash
 cd android
-./gradlew testDebugUnitTest assembleDebug
+./gradlew testDebugUnitTest assembleDebug lintDebug
 ```
 
 The debug APK is written to:
@@ -167,8 +167,9 @@ The Android app never calls `TelecomManager.placeCall()` and never places a real
 
 ## Verification
 
-Android 0.24 passed `./gradlew testDebugUnitTest assembleDebug`, was installed on a Xiaomi
-`2206122SC`, and reported `versionCode=24`. Manufacturer routing is unit-tested.
+Android 0.25 passes unit tests, debug assembly, and lint. It awaits the next Xiaomi device regression;
+the previous 0.24 build was installed on a Xiaomi `2206122SC` and verified the core path.
+Manufacturer routing is unit-tested.
 
 The iOS project includes `CallMeTests/CallExperimentRulesTests.swift`. A prior iPhone 16 / iOS 26.5
 test verified a 10-second CallKit ring, screen wake, incoming call screen, answer, and decline.

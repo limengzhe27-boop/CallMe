@@ -20,6 +20,32 @@ final class CallExperimentRulesTests: XCTestCase {
         XCTAssertEqual(CallExperimentRules.delayDescription(86_400), "24 小时")
     }
 
+    func testScheduledCallRecoveryDistinguishesFutureRecentAndExpiredPlans() {
+        let now = Date(timeIntervalSince1970: 1_000)
+
+        XCTAssertEqual(
+            CallExperimentRules.recoveryAction(
+                for: now.addingTimeInterval(120),
+                now: now
+            ),
+            .wait(120)
+        )
+        XCTAssertEqual(
+            CallExperimentRules.recoveryAction(
+                for: now.addingTimeInterval(-10),
+                now: now
+            ),
+            .triggerImmediately
+        )
+        XCTAssertEqual(
+            CallExperimentRules.recoveryAction(
+                for: now.addingTimeInterval(-31),
+                now: now
+            ),
+            .discard
+        )
+    }
+
     func testRingtoneResourceMapping() {
         XCTAssertNil(IncomingRingtone.system.resourceName)
         XCTAssertEqual(IncomingRingtone.wechatClassic.resourceName, "WeChatClassic.mp3")

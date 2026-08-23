@@ -140,6 +140,16 @@ final class CallManager: NSObject, ObservableObject, CXProviderDelegate, AVAudio
     private static let wechatVideoRingtonePathKey = "CallMe.WeChatVideoRingtonePath"
     private static let wechatVideoRingtoneNameKey = "CallMe.WeChatVideoRingtoneName"
     private static let eventLogKey = "CallMe.PersistentEventLog"
+    private static let pendingScheduleKey = "CallMe.PendingSchedule"
+
+    private struct PersistedSchedule: Codable {
+        let fireDate: Date
+        let callerName: String
+        let callerNumber: String
+        let callerAvatarData: Data
+        let styleRawValue: String
+        let ringtoneRawValue: String
+    }
 
     override init() {
         provider = CXProvider(
@@ -167,6 +177,7 @@ final class CallManager: NSObject, ObservableObject, CXProviderDelegate, AVAudio
             UserDefaults.standard.stringArray(forKey: Self.eventLogKey) ?? []
         )
         appendEvent("CXProvider 已创建")
+        restorePendingScheduleIfNeeded()
     }
 
     deinit {
@@ -230,6 +241,7 @@ final class CallManager: NSObject, ObservableObject, CXProviderDelegate, AVAudio
         prepareProvider(style: style, ringtone: ringtone)
         scheduledDate = fireDate
         status = "已安排 \(style.title)，等待 \(Self.delayDescription(delay))"
+        persistPendingSchedule(fireDate: fireDate, ringtone: ringtone)
         appendEvent(
             "安排 \(style.title)在 \(Self.timeFormatter.string(from: fireDate)) 触发：\(pendingCallerName)"
         )
@@ -248,6 +260,7 @@ final class CallManager: NSObject, ObservableObject, CXProviderDelegate, AVAudio
         pendingWorkItem = nil
         endBackgroundExecution()
         scheduledDate = nil
+        clearPendingSchedule()
         status = "已取消"
         appendEvent("取消尚未触发的来电")
     }
@@ -335,6 +348,7 @@ final class CallManager: NSObject, ObservableObject, CXProviderDelegate, AVAudio
     }
 
     func appDidBecomeActive() {
+        restorePendingScheduleIfNeeded()
         guard activeUsesCallKit, isConnected else { return }
         if activeCallStyle == .phone {
             isShowingPhoneConnected = true
@@ -659,6 +673,7 @@ final class CallManager: NSObject, ObservableObject, CXProviderDelegate, AVAudio
         let plannedDate = scheduledDate
         pendingWorkItem = nil
         scheduledDate = nil
+        clearPendingSchedule()
 
         if let plannedDate {
             let deviationMilliseconds = Int(Date().timeIntervalSince(plannedDate) * 1_000)
@@ -762,7 +777,7 @@ final class CallManager: NSObject, ObservableObject, CXProviderDelegate, AVAudio
                 self.pendingWorkItem?.cancel()
                 self.pendingWorkItem = nil
                 self.scheduledDate = nil
-                self.status = "后台执行时间已用尽，计划未触发"
+                self.status = "后台执行时间已用尽；再次打开 App 时会检查计划"
                 self.endBackgroundExecution()
             }
         }
@@ -780,6 +795,75 @@ final class CallManager: NSObject, ObservableObject, CXProviderDelegate, AVAudio
         backgroundTaskIdentifier = .invalid
         UIApplication.shared.endBackgroundTask(identifier)
         appendEvent("已结束有限时后台任务")
+    }
+
+    private func persistPendingSchedule(
+        fireDate: Date,
+        ringtone: IncomingRingtone
+    ) {
+        let schedule = PersistedSchedule(
+            fireDate: fireDate,
+            callerName: pendingCallerName,
+            callerNumber: pendingCallerNumber,
+            callerAvatarData: pendingCallerAvatarData,
+            styleRawValue: pendingCallStyle.rawValue,
+            ringtoneRawValue: ringtone.rawValue
+        )
+        guard let data = try? JSONEncoder().encode(schedule) else {
+            appendEvent("无法保存待触发计划")
+            return
+        }
+        UserDefaults.standard.set(data, forKey: Self.pendingScheduleKey)
+    }
+
+    private func clearPendingSchedule() {
+        UserDefaults.standard.removeObject(forKey: Self.pendingScheduleKey)
+    }
+
+    private func restorePendingScheduleIfNeeded() {
+        guard pendingWorkItem == nil,
+              scheduledDate == nil,
+              activeCallUUID == nil,
+              !isShowingCustomIncoming else {
+            return
+        }
+        guard let data = UserDefaults.standard.data(forKey: Self.pendingScheduleKey) else {
+            return
+        }
+        guard let schedule = try? JSONDecoder().decode(PersistedSchedule.self, from: data),
+              let style = IncomingCallStyle(rawValue: schedule.styleRawValue),
+              let ringtone = IncomingRingtone(rawValue: schedule.ringtoneRawValue) else {
+            clearPendingSchedule()
+            appendEvent("待触发计划数据无效，已清理")
+            return
+        }
+
+        switch CallExperimentRules.recoveryAction(for: schedule.fireDate) {
+        case .wait(let remaining):
+            scheduleIncomingCall(
+                after: remaining,
+                callerName: schedule.callerName,
+                callerNumber: schedule.callerNumber,
+                callerAvatarData: schedule.callerAvatarData,
+                style: style,
+                ringtone: ringtone
+            )
+            appendEvent("已恢复未到时间的来电计划")
+        case .triggerImmediately:
+            scheduleIncomingCall(
+                after: 0,
+                callerName: schedule.callerName,
+                callerNumber: schedule.callerNumber,
+                callerAvatarData: schedule.callerAvatarData,
+                style: style,
+                ringtone: ringtone
+            )
+            appendEvent("计划触发时间刚刚错过，立即补触发")
+        case .discard:
+            clearPendingSchedule()
+            status = "上次计划已错过，未补触发"
+            appendEvent("上次计划已超过 30 秒恢复窗口，自动丢弃")
+        }
     }
 
     private func startCustomRinging(ringtone: IncomingRingtone) {
